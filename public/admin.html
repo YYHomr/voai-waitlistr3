@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VOAI | Admin Dashboard</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .admin-container { padding: 2rem 0; }
+        .login-box { max-width: 400px; margin: 100px auto; background: var(--secondary-bg); padding: 2rem; border-radius: 12px; border: 1px solid var(--border-color); }
+        .dashboard { display: none; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+        .stat-card { background: var(--secondary-bg); padding: 1.5rem; border-radius: 12px; border: 1px solid var(--border-color); text-align: center; }
+        .stat-card h3 { font-size: 0.9rem; opacity: 0.7; margin-bottom: 0.5rem; }
+        .stat-card p { font-size: 2rem; font-weight: 800; }
+        
+        .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
+        .chart-card { background: var(--secondary-bg); padding: 1.5rem; border-radius: 12px; border: 1px solid var(--border-color); min-height: 300px; }
+        .chart-card h3 { font-size: 1rem; margin-bottom: 1.5rem; font-weight: 600; }
+
+        .header-actions { display: flex; gap: 0.5rem; align-items: center; }
+        .section-header { display: flex; justify-content: space-between; align-items: center; margin: 2rem 0 1rem; }
+        .section-title { margin: 0; font-size: 1.5rem; }
+        
+        .table-actions { display: flex; gap: 1rem; align-items: center; }
+        .search-input { padding: 0.5rem 1rem; border-radius: 8px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-size: 0.9rem; width: 250px; }
+        
+        .btn-small { padding: 0.5rem 1rem; border-radius: 8px; border: 1px solid var(--border-color); background: var(--secondary-bg); color: var(--text-color); cursor: pointer; font-size: 0.85rem; font-weight: 600; transition: var(--transition); display: flex; align-items: center; gap: 0.5rem; }
+        .btn-small:hover { background: var(--border-color); }
+        .btn-pro { background: var(--text-color); color: var(--bg-color); border: none; }
+        .btn-pro:hover { opacity: 0.9; }
+
+        table { width: 100%; border-collapse: collapse; background: var(--secondary-bg); border-radius: 12px; overflow: hidden; }
+        th, td { padding: 1rem; text-align: left; border-bottom: 1px solid var(--border-color); font-size: 0.9rem; }
+        th { background: rgba(255,255,255,0.05); font-weight: 600; position: sticky; top: 0; z-index: 10; }
+        .table-container { overflow-x: auto; margin-bottom: 3rem; max-height: 500px; border: 1px solid var(--border-color); border-radius: 12px; }
+        
+        .logout-btn { background: transparent; border: 1px solid var(--border-color); color: var(--text-color); padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; }
+        
+        @media (max-width: 768px) {
+            .charts-grid { grid-template-columns: 1fr; }
+            .section-header { flex-direction: column; align-items: flex-start; gap: 1rem; }
+            .table-actions { width: 100%; flex-direction: column; align-items: stretch; }
+            .search-input { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <div class="logo">VOAI Admin</div>
+            <div class="header-actions">
+                <button id="download-full-csv" class="btn-small btn-pro hidden">PRO Full Export</button>
+                <button id="logout-btn" class="logout-btn hidden">Logout</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container admin-container">
+        <!-- Login Section -->
+        <div id="login-section" class="login-box">
+            <h2 style="margin-bottom: 1.5rem;">Admin Login</h2>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="admin-pass" placeholder="Enter password">
+            </div>
+            <button id="login-btn" class="btn-primary">Login</button>
+        </div>
+
+        <!-- Dashboard Section -->
+        <div id="dashboard-section" class="dashboard">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>Total Individuals</h3>
+                    <p id="count-ind">0</p>
+                </div>
+                <div class="stat-card">
+                    <h3>Total Business</h3>
+                    <p id="count-bus">0</p>
+                </div>
+                <div class="stat-card">
+                    <h3>Total Signups</h3>
+                    <p id="count-total">0</p>
+                </div>
+                <div class="stat-card">
+                    <h3>Last 24 Hours</h3>
+                    <p id="count-recent">0</p>
+                </div>
+            </div>
+
+            <!-- Charts Section -->
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3>Signup Trend (Last 7 Days)</h3>
+                    <canvas id="trendChart"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3>Source Distribution</h3>
+                    <canvas id="sourceChart"></canvas>
+                </div>
+            </div>
+
+            <div class="section-header">
+                <h2 class="section-title">Individual Waitlist</h2>
+                <div class="table-actions">
+                    <input type="text" id="search-ind" class="search-input" placeholder="Search individuals...">
+                    <button id="download-ind-csv" class="btn-small">Export CSV</button>
+                </div>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Reason</th>
+                            <th>Source</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-ind"></tbody>
+                </table>
+            </div>
+
+            <div class="section-header">
+                <h2 class="section-title">Business Waitlist</h2>
+                <div class="table-actions">
+                    <input type="text" id="search-bus" class="search-input" placeholder="Search businesses...">
+                    <button id="download-bus-csv" class="btn-small">Export CSV</button>
+                </div>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Company</th>
+                            <th>Size</th>
+                            <th>Country</th>
+                            <th>Website</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-bus"></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let adminPass = '';
+        let rawData = { individual: [], business: [] };
+        let charts = {};
+
+        const login = async () => {
+            const pass = document.getElementById('admin-pass').value;
+            try {
+                const res = await fetch('/api/admin/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: pass })
+                });
+                if (res.ok) {
+                    adminPass = pass;
+                    document.getElementById('login-section').classList.add('hidden');
+                    document.getElementById('dashboard-section').style.display = 'block';
+                    document.getElementById('logout-btn').classList.remove('hidden');
+                    document.getElementById('download-full-csv').classList.remove('hidden');
+                    loadData();
+                } else {
+                    alert('Invalid password');
+                }
+            } catch (e) {
+                alert('Login failed');
+            }
+        };
+
+        const loadData = async () => {
+            try {
+                const res = await fetch('/api/admin/data', {
+                    headers: { 'x-admin-password': adminPass }
+                });
+                const data = await res.json();
+                rawData = data;
+                
+                updateStats();
+                renderTables();
+                initCharts();
+            } catch (e) {
+                console.error('Failed to load data');
+            }
+        };
+
+        const updateStats = () => {
+            const totalInd = rawData.individual.length;
+            const totalBus = rawData.business.length;
+            const total = totalInd + totalBus;
+            
+            const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+            const recentInd = rawData.individual.filter(i => new Date(i.timestamp) > oneDayAgo).length;
+            const recentBus = rawData.business.filter(b => new Date(b.timestamp) > oneDayAgo).length;
+            
+            document.getElementById('count-ind').innerText = totalInd;
+            document.getElementById('count-bus').innerText = totalBus;
+            document.getElementById('count-total').innerText = total;
+            document.getElementById('count-recent').innerText = recentInd + recentBus;
+        };
+
+        const initCharts = () => {
+            // Destroy existing charts if any
+            Object.values(charts).forEach(chart => chart.destroy());
+
+            // Trend Chart Data (Last 7 Days)
+            const days = Array.from({length: 7}, (_, i) => {
+                const d = new Date();
+                d.setDate(d.getDate() - (6 - i));
+                return d.toISOString().split('T')[0];
+            });
+
+            const getCountsByDay = (data) => {
+                const counts = {};
+                data.forEach(item => {
+                    const day = new Date(item.timestamp).toISOString().split('T')[0];
+                    counts[day] = (counts[day] || 0) + 1;
+                });
+                return days.map(day => counts[day] || 0);
+            };
+
+            const indCounts = getCountsByDay(rawData.individual);
+            const busCounts = getCountsByDay(rawData.business);
+
+            const trendCtx = document.getElementById('trendChart').getContext('2d');
+            charts.trend = new Chart(trendCtx, {
+                type: 'line',
+                data: {
+                    labels: days.map(d => d.split('-').slice(1).join('/')),
+                    datasets: [
+                        {
+                            label: 'Individual',
+                            data: indCounts,
+                            borderColor: '#ffffff',
+                            backgroundColor: 'rgba(255,255,255,0.1)',
+                            tension: 0.4,
+                            fill: true
+                        },
+                        {
+                            label: 'Business',
+                            data: busCounts,
+                            borderColor: '#666666',
+                            backgroundColor: 'rgba(102,102,102,0.1)',
+                            tension: 0.4,
+                            fill: true
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: '#fff' } } },
+                    scales: {
+                        y: { grid: { color: 'rgba(255,255,255,0.1)' }, ticks: { color: '#fff' } },
+                        x: { grid: { display: false }, ticks: { color: '#fff' } }
+                    }
+                }
+            });
+
+            // Source Chart Data
+            const sources = {};
+            [...rawData.individual, ...rawData.business].forEach(item => {
+                sources[item.source] = (sources[item.source] || 0) + 1;
+            });
+
+            const sourceCtx = document.getElementById('sourceChart').getContext('2d');
+            charts.source = new Chart(sourceCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(sources),
+                    datasets: [{
+                        data: Object.values(sources),
+                        backgroundColor: ['#ffffff', '#888888', '#444444', '#aaaaaa', '#666666'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { color: '#fff' } } }
+                }
+            });
+        };
+
+        const renderTables = (filterInd = '', filterBus = '') => {
+            const indTbody = document.getElementById('table-ind');
+            const filteredInd = rawData.individual.filter(row => 
+                row.fullName.toLowerCase().includes(filterInd.toLowerCase()) || 
+                row.email.toLowerCase().includes(filterInd.toLowerCase()) ||
+                row.reason.toLowerCase().includes(filterInd.toLowerCase()) ||
+                row.source.toLowerCase().includes(filterInd.toLowerCase())
+            );
+            
+            indTbody.innerHTML = filteredInd.map(row => `
+                <tr>
+                    <td>${row.fullName}</td>
+                    <td>${row.email}</td>
+                    <td>${row.reason}</td>
+                    <td>${row.source}</td>
+                    <td>${new Date(row.timestamp).toLocaleDateString()}</td>
+                </tr>
+            `).join('');
+
+            const busTbody = document.getElementById('table-bus');
+            const filteredBus = rawData.business.filter(row => 
+                row.fullName.toLowerCase().includes(filterBus.toLowerCase()) || 
+                row.email.toLowerCase().includes(filterBus.toLowerCase()) ||
+                row.businessName.toLowerCase().includes(filterBus.toLowerCase()) ||
+                row.country.toLowerCase().includes(filterBus.toLowerCase())
+            );
+
+            busTbody.innerHTML = filteredBus.map(row => `
+                <tr>
+                    <td>${row.fullName}</td>
+                    <td>${row.email}</td>
+                    <td>${row.businessName}</td>
+                    <td>${row.teamSize}</td>
+                    <td>${row.country}</td>
+                    <td><a href="${row.website}" target="_blank" style="color:inherit;">Link</a></td>
+                    <td>${new Date(row.timestamp).toLocaleDateString()}</td>
+                </tr>
+            `).join('');
+        };
+
+        const downloadCSV = (data, filename, columns) => {
+            if (!data || data.length === 0) {
+                alert('No data to export');
+                return;
+            }
+            
+            const csvRows = [];
+            // Add header with clean labels
+            const labels = columns.map(col => {
+                const label = col.replace(/([A-Z])/g, ' $1');
+                return label.charAt(0).toUpperCase() + label.slice(1);
+            });
+            csvRows.push(labels.join(','));
+            
+            // Add data rows
+            for (const row of data) {
+                const values = columns.map(col => {
+                    let val = row[col] || '';
+                    if (col === 'timestamp') val = new Date(val).toLocaleString();
+                    const escaped = ('' + val).replace(/"/g, '""');
+                    return `"${escaped}"`;
+                });
+                csvRows.push(values.join(','));
+            }
+            
+            const csvContent = "\ufeff" + csvRows.join('\n'); // Add BOM for Excel UTF-8
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', filename);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        };
+
+        const downloadFullCSV = () => {
+            const combined = [
+                ...rawData.individual.map(i => ({ ...i, type: 'Individual', businessName: 'N/A', teamSize: 'N/A', country: 'N/A', website: 'N/A' })),
+                ...rawData.business.map(b => ({ ...b, type: 'Business' }))
+            ];
+            
+            const columns = ['type', 'fullName', 'email', 'reason', 'source', 'businessName', 'teamSize', 'country', 'website', 'timestamp'];
+            downloadCSV(combined, `VOAI_Full_Export_${new Date().toISOString().split('T')[0]}.csv`, columns);
+        };
+
+        // Event Listeners
+        document.getElementById('login-btn').addEventListener('click', login);
+        document.getElementById('admin-pass').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') login();
+        });
+        document.getElementById('logout-btn').addEventListener('click', () => {
+            location.reload();
+        });
+
+        document.getElementById('search-ind').addEventListener('input', (e) => {
+            renderTables(e.target.value, document.getElementById('search-bus').value);
+        });
+
+        document.getElementById('search-bus').addEventListener('input', (e) => {
+            renderTables(document.getElementById('search-ind').value, e.target.value);
+        });
+
+        document.getElementById('download-ind-csv').addEventListener('click', () => {
+            downloadCSV(rawData.individual, 'VOAI_Individuals.csv', ['fullName', 'email', 'reason', 'source', 'timestamp']);
+        });
+
+        document.getElementById('download-bus-csv').addEventListener('click', () => {
+            downloadCSV(rawData.business, 'VOAI_Businesses.csv', ['fullName', 'email', 'businessName', 'teamSize', 'country', 'website', 'reason', 'source', 'timestamp']);
+        });
+
+        document.getElementById('download-full-csv').addEventListener('click', downloadFullCSV);
+    </script>
+</body>
+</html>
